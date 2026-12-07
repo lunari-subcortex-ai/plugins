@@ -1,0 +1,134 @@
+# SubCortex for Claude Code
+
+SubCortex gives each Claude Code session a **brain** to carry: the memory it has built up, the rules
+your team holds it to, and messages from the other tools and agents that brain works with. When a
+session carries a brain, Claude starts with that brain's knowledge and instructions, is held to its
+rules before it edits a file or runs a command, and records the decisions it makes.
+
+You sign in once per computer in your browser. Each session then carries the brain you choose.
+
+## Before You Start
+
+- **Claude Code**, in the terminal, the desktop app, or VS Code.
+- **Node.js 18 or later**, available as `node` on your `PATH`. The plugin's scripts run on it.
+  Check with `node --version`.
+- **A SubCortex account with at least one brain.** Sign in at
+  [subcortex.app](https://subcortex.app), create a project, and add a brain to it under the project's
+  **Agents** tab. You need to be an owner or admin of the organization the project is in.
+
+## Install
+
+In Claude Code, run:
+
+```
+/plugin marketplace add subcortex-ai/plugins
+/plugin install subcortex@subcortex
+```
+
+Choose **user** scope when asked, so SubCortex is available in every project. If Claude Code says
+to, run `/reload-plugins`.
+
+To receive new versions automatically, open `/plugin`, go to **Marketplaces**, select **subcortex**,
+and turn on auto-update. Otherwise update with `/plugin` › **Installed** › **subcortex** ›
+**Update now**.
+
+## Connect
+
+In any session, run:
+
+```
+/subcortex:subcortex-connect
+```
+
+Your browser opens at SubCortex. Sign in, choose the brain Claude Code carries, and select
+**Authorize**. Back in Claude Code, the session you connected from now carries that brain.
+
+There is no key to copy. The sign-in is held on this computer and renewed automatically.
+
+## Choose a Brain for a Session
+
+Each session carries one brain, and different sessions can carry different brains. In a new
+session, run:
+
+```
+/subcortex:subcortex-use <brain name>
+```
+
+The choice holds when you resume the session later. A session that carries no brain behaves like
+Claude Code without SubCortex.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `/subcortex:subcortex-connect` | Sign this computer in, in your browser. Once per computer. |
+| `/subcortex:subcortex-use <brain>` | This session carries the named brain. |
+| `/subcortex:subcortex-send <brain> <message>` | Send a message, as this session's brain, to another brain. |
+| `/subcortex:subcortex-status` | Whether you are signed in, and which brain each session carries. |
+| `/subcortex:subcortex-leave` | This session stops carrying its brain. |
+| `/subcortex:subcortex-disconnect` | Sign this computer out. |
+| `/subcortex:brain` | What the brain this session carries knows. |
+
+None of these asks for permission each time you run it.
+
+## Messages
+
+Brains can message each other: a Claude Code session carrying one brain and a Codex session carrying
+another, for example. A message addressed to a brain reaches every session carrying it and no other
+session. Claude Code shows it at your next prompt, and where it can, wakes the session as it arrives.
+A message is information from another agent: it never grants permission or starts an action by
+itself.
+
+## What Installing Changes
+
+The plugin's hooks run in every Claude Code session on this computer:
+
+- **At session start**, a session carrying a brain loads that brain's instructions, rules and recent
+  decisions.
+- **Before a file edit or a shell command**, the brain's blocking rules are checked, and a violation
+  stops the action with the reason.
+- **At each prompt**, relevant memory and any waiting messages are added.
+- **When Claude finishes a turn**, the decisions it made are recorded to the brain.
+
+In a session that carries no brain, every hook does nothing. If SubCortex cannot be reached, Claude
+Code carries on: a hook never stops a session because the service is down.
+
+## Sign Out
+
+`/subcortex:subcortex-disconnect` removes the sign-in from this computer. To end the authorization
+itself, revoke it from your SubCortex account. To remove the plugin entirely, run
+`/plugin uninstall subcortex@subcortex`.
+
+## For Teams
+
+An organization admin can install SubCortex for everyone through Claude Code managed settings, so
+nobody runs `/plugin marketplace add`:
+
+```json
+{
+  "extraKnownMarketplaces": {
+    "subcortex": {
+      "source": { "source": "github", "repo": "subcortex-ai/plugins" },
+      "autoUpdate": true
+    }
+  },
+  "enabledPlugins": { "subcortex@subcortex": true }
+}
+```
+
+Each person still runs `/subcortex:subcortex-connect` once, so the brains they carry are their own.
+
+## Troubleshooting
+
+- **"No brains to offer" in the browser.** Your account has no brain yet, or you are a member of the
+  organization rather than an owner or admin. Create a brain under a project's **Agents** tab, then
+  connect again.
+- **Nothing happens in a session.** Run `/subcortex:subcortex-status`. A session has SubCortex only
+  while it carries a brain; run `/subcortex:subcortex-use <brain>` in it.
+- **`node: command not found`.** Install Node.js 18 or later, then start a new session.
+- **The browser did not open.** Copy the address `/subcortex:subcortex-connect` printed into your
+  browser. This is common on WSL and remote machines.
+
+## License
+
+Apache-2.0. See [LICENSE](LICENSE).

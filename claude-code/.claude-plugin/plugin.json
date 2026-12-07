@@ -1,0 +1,23 @@
+{
+  "name": "subcortex",
+  "version": "0.3.0",
+  "description": "SubCortex cognitive infrastructure for Claude Code — a brain this session carries, with persistent memory, enforcement gates, and messages from the other tools it is live in.",
+  "author": {
+    "name": "Lunari",
+    "email": "engineering@lunari.com"
+  },
+  "homepage": "https://subcortex.app",
+  "repository": "https://github.com/subcortex-ai/plugins",
+  "license": "Apache-2.0",
+  "keywords": [
+    "subcortex",
+    "cognitive-infrastructure",
+    "memory",
+    "enforcement",
+    "harness-engineering"
+  ],
+  "hooks": "./hooks/hooks.json",
+  "commands": "./commands",
+  "skills": "./skills",
+  "agents": "./agents/consolidator.md"
+}

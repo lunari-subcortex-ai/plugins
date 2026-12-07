@@ -1,0 +1,27 @@
+{
+  "name": "@subcortex-ai/claude-code-plugin",
+  "version": "0.3.0",
+  "description": "SubCortex cognitive infrastructure plugin for Claude Code — persistent memory, enforcement, and cross-session decision tracking",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "prepare": "npm run build"
+  },
+  "devDependencies": {
+    "@subcortex-ai/sdk": "0.32.0",
+    "@types/node": "^22.0.0",
+    "tsup": "^8.0.0",
+    "typescript": "^5.7.0",
+    "vitest": "^3.0.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "author": "Lunari <engineering@lunari.com>",
+  "license": "Apache-2.0"
+}

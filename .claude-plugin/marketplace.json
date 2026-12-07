@@ -1,0 +1,16 @@
+{
+  "name": "subcortex",
+  "description": "SubCortex plugins: a brain each Claude Code session carries, with its memory, rules and messages.",
+  "owner": {
+    "name": "Lunari",
+    "email": "engineering@lunari.com"
+  },
+  "plugins": [
+    {
+      "name": "subcortex",
+      "source": "./claude-code",
+      "description": "A brain this Claude Code session carries: persistent memory, enforcement gates, and messages from the other tools that brain is live in.",
+      "version": "0.3.0"
+    }
+  ]
+}

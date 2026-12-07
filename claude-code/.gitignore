@@ -1,0 +1,8 @@
+node_modules/
+# dist/ ships: a plugin is installed by copying this directory, and nothing builds it on the
+# person's machine. Rebuild with `npm run build` and commit it with the source it came from.
+*.tsbuildinfo
+.env
+.env.local
+# the freshness test's own build, written beside dist/ and removed after it runs
+.dist-check-*/
