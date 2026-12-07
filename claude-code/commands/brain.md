@@ -21,6 +21,6 @@ The developer wants to see what SubCortex currently knows about this project.
    - Confidence score
    - Whether it's an active constraint or informational
 
-4. If there are no assertions loaded, explain that the SubCortex brain is empty for this project and suggest the developer seed it with enforcement rules using `/subcortex:enforce`.
+4. If there are no assertions loaded, say that the brain this session carries holds no rules or knowledge for this project yet. If this session carries no brain, offer `/subcortex:subcortex-use <brain>`.
 
 Present this as a clear dashboard the developer can use to understand what the cognitive layer currently holds.
