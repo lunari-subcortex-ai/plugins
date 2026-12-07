@@ -8,7 +8,7 @@ directly.
 ## Claude Code
 
 ```
-/plugin marketplace add subcortex-ai/plugins
+/plugin marketplace add lunari-subcortex-ai/plugins
 /plugin install subcortex@subcortex
 ```
 

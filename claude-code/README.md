@@ -21,7 +21,7 @@ You sign in once per computer in your browser. Each session then carries the bra
 In Claude Code, run:
 
 ```
-/plugin marketplace add subcortex-ai/plugins
+/plugin marketplace add lunari-subcortex-ai/plugins
 /plugin install subcortex@subcortex
 ```
 
@@ -108,7 +108,7 @@ nobody runs `/plugin marketplace add`:
 {
   "extraKnownMarketplaces": {
     "subcortex": {
-      "source": { "source": "github", "repo": "subcortex-ai/plugins" },
+      "source": { "source": "github", "repo": "lunari-subcortex-ai/plugins" },
       "autoUpdate": true
     }
   },

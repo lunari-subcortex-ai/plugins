@@ -7,7 +7,7 @@
     "email": "engineering@lunari.com"
   },
   "homepage": "https://subcortex.app",
-  "repository": "https://github.com/subcortex-ai/plugins",
+  "repository": "https://github.com/lunari-subcortex-ai/plugins",
   "license": "Apache-2.0",
   "keywords": [
     "subcortex",
