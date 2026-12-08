@@ -7,8 +7,14 @@ import { join } from 'node:path'
 import { WebSocketServer } from 'ws'
 import { test } from 'node:test'
 import { authorize, openInBrowser } from '../delivery/authorize.mjs'
-import { activeBrain, openCodex, wakeCodex } from '../delivery/codex.mjs'
+import { activeBrain, codexHomeForPluginData, openCodex, wakeCodex } from '../delivery/codex.mjs'
 import { deliveryCallback } from '../delivery/listener.mjs'
+
+test('finds the custom Codex profile from the plugin data directory', () => {
+  assert.equal(codexHomeForPluginData('/tmp/custom-profile/plugins/data/agent-plugins/plugin-id'), '/tmp/custom-profile')
+  assert.equal(codexHomeForPluginData('/tmp/unrelated-data'), undefined)
+  assert.equal(codexHomeForPluginData('plugins/data/agent-plugins/plugin-id'), undefined)
+})
 
 test('completes the browser exchange and keeps its Presence credential inside the bridge', async t => {
   let origin

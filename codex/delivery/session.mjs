@@ -146,7 +146,7 @@ export function createSession(files, {
         const brain = result.structuredContent.brains.find(entry => entry.ref === ref)
         if (!brain) throw new Error('The selected Brain is unavailable.')
         const identity = await rpc(grant, ref, 'initialize', {
-          protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'SubCortex for Codex', version: '0.3.0' },
+          protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'SubCortex for Codex', version: '0.3.1' },
         })
         await files.write(`thread:${threadId}`, { clientId: grant.clientId, ref })
         return { brain, instructions: identity.instructions, credential: await collect(grant, ref) }

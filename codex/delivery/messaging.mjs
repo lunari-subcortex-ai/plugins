@@ -9,7 +9,7 @@ export function createMessagingServer({
   createBody = options => new ConnectiveBody(options),
   session,
 }) {
-  const server = new McpServer({ name: 'SubCortex', version: '0.3.0' })
+  const server = new McpServer({ name: 'SubCortex', version: '0.3.1' })
   const connections = new Map()
 
   function reply(text, isError = false) {

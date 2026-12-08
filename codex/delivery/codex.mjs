@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process'
-import { isAbsolute } from 'node:path'
+import { basename, dirname, isAbsolute } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { promisify } from 'node:util'
 import WebSocket from 'ws'
@@ -7,9 +7,23 @@ import { messageText } from './listener.mjs'
 
 const run = promisify(execFile)
 
-export async function openCodex(socketPath) {
+export function codexHomeForPluginData(pluginData) {
+  if (!pluginData || !isAbsolute(pluginData)) return undefined
+  const scope = dirname(pluginData)
+  const data = dirname(scope)
+  const plugins = dirname(data)
+  // Codex passes <profile>/plugins/data/agent-plugins/<id> even when it
+  // filters CODEX_HOME out of the environment of the launched MCP server.
+  if (basename(scope) === 'agent-plugins' && basename(data) === 'data' && basename(plugins) === 'plugins') {
+    return dirname(plugins)
+  }
+}
+
+export async function openCodex(socketPath, { codexHome } = {}) {
   if (!socketPath) {
-    const { stdout } = await run('codex', ['app-server', 'daemon', 'version'], { timeout: 5000 })
+    const options = { timeout: 5000 }
+    if (codexHome) options.env = { ...process.env, CODEX_HOME: codexHome }
+    const { stdout } = await run('codex', ['app-server', 'daemon', 'version'], options)
     const daemon = JSON.parse(stdout)
     if (daemon.status !== 'running') {
       throw new Error('The Codex App Server daemon is not running. Open Codex with the shared daemon enabled.')
