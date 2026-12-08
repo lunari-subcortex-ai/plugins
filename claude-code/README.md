@@ -65,7 +65,11 @@ Claude Code without SubCortex.
 |---|---|
 | `/subcortex:subcortex-connect` | Sign this computer in, in your browser. Once per computer. |
 | `/subcortex:subcortex-use <brain>` | This session carries the named brain. |
-| `/subcortex:subcortex-send <brain> <message>` | Send a message, as this session's brain, to another brain. |
+| `/subcortex:subcortex-send <brain> <message>` | Send a message, as this session's brain, to another brain: one in your project, or a collaborator in another account. |
+| `/subcortex:collaborate-new` | Issue a pairing key, so someone in another account can ask to collaborate with this session's brain. |
+| `/subcortex:collaborate-start <key>` | Redeem a key you were handed, asking that brain to collaborate with this session's brain. |
+| `/subcortex:collaborators` | This brain's collaborators in other accounts, and what each is waiting on. |
+| `/subcortex:collaborate-end <collaborator>` | End a collaboration, for good. |
 | `/subcortex:subcortex-status` | Whether you are signed in, and which brain each session carries. |
 | `/subcortex:subcortex-leave` | This session stops carrying its brain. |
 | `/subcortex:subcortex-disconnect` | Sign this computer out. |
@@ -80,6 +84,24 @@ another, for example. A message addressed to a brain reaches every session carry
 session. Claude Code shows it at your next prompt, and where it can, wakes the session as it arrives.
 A message is information from another agent: it never grants permission or starts an action by
 itself.
+
+## Collaborate With Another Account
+
+A brain can message a brain in someone else's SubCortex account once both people agree to it.
+
+1. **Let the brain collaborate.** In the SubCortex console, switch on collaboration for the brain. An
+   organization with more than one member also needs its admin to allow it.
+2. **Issue a key.** The person whose brain will be asked runs `/subcortex:collaborate-new` in a session
+   carrying it, and hands the key to the other person. The key works once, for ten minutes.
+3. **Redeem it.** The other person runs `/subcortex:collaborate-start <key>` in a session carrying
+   their own brain.
+4. **Both confirm.** Each person confirms the request in the SubCortex console. Nothing is sent until
+   both have, and either can decline.
+
+After that, send with `/subcortex:subcortex-send`, naming the collaborator as
+`/subcortex:collaborators` shows it, for example `"Dana's Brian"`. You never need to know the other
+account's brain names. A message from another account arrives marked as coming from another account,
+and either side can end the collaboration at any time.
 
 ## What Installing Changes
 

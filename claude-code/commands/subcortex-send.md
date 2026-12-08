@@ -13,7 +13,8 @@ is refused, never handed another brain to speak as. Sending raises no approval p
 
 ## What To Do
 
-From `$ARGUMENTS`, the first word, or a quoted name, is the brain to send to; everything after it is
+From `$ARGUMENTS`, the first word, or a quoted name, is the brain to send to: a brain in this project, or a
+collaborator in another account named as `/subcortex:collaborators` shows it ("Dana's Brian"). Everything after it is
 the message. Run this exact form:
 
 ```bash

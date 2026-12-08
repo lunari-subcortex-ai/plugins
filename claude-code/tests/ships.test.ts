@@ -104,7 +104,9 @@ describe('what an install receives', () => {
     for (const file of filesUnder(join(ROOT, 'dist')).filter((path) => path.endsWith('.js'))) {
       const source = readFileSync(file, 'utf-8')
       const specifiers = [
-        ...source.matchAll(/\bfrom\s*['"]([^'"]+)['"]/g),
+        // An import or export statement, which starts a line and cannot cross a quote: a string that
+        // happens to read `from "…"`, such as a message heading, is text, not a dependency.
+        ...source.matchAll(/^(?:import|export)\s[^`'"]*?\bfrom\s*['"]([^'"]+)['"]/gm),
         ...source.matchAll(/\bimport\s*\(\s*['"]([^'"]+)['"]\s*\)/g),
         ...source.matchAll(/\brequire\s*\(\s*['"]([^'"]+)['"]\s*\)/g),
       ].map((match) => match[1])

@@ -3,7 +3,8 @@
  *
  *   subcortex connect     authorize Claude Code to carry one of your brains
  *   subcortex status      what this body is carrying, and whether the stream is up
- *   subcortex send        say something to another brain
+ *   subcortex send        say something to another brain, in this project or a collaborator
+ *   subcortex collaborate issue or redeem a pairing key, list or end collaborations
  *   subcortex disconnect  forget the credentials held here
  *
  * No command here prints a credential. `status` says whether one is held, never what it is: a
@@ -19,6 +20,13 @@ import { forget, forgetChoice, liveBindings, owningClaudePid, read, register, re
 import { liveSessionSockets } from './wake.js'
 import { describeCandidate, resolveBrain } from './resolve-brain.js'
 import { agentIdOf, listBrains } from './brains.js'
+import {
+  consoleTool,
+  describeCollaboration,
+  describeCollaborator,
+  resolveCollaborator
+} from './collaboration.js'
+import type { Collaboration } from './collaboration.js'
 
 export async function cmdConnect(): Promise<number> {
   const result = await connect()
@@ -217,6 +225,19 @@ export interface SendOptions {
  * set it up to.
  */
 function sender(): { ref: string, name: string, credential: string } | { error: string } {
+  const carrying = carried()
+  if ('error' in carrying) return carrying
+  const { ref, name } = carrying
+  const credential = brainCredential(ref)
+  if (!credential) return { error: `This machine holds no presence for ${name}. Run: subcortex use ${name}` }
+  return { ref, name, credential }
+}
+
+/**
+ * The brain this tab carries, by the same rule as `sender`: a tab speaks only as the brain it
+ * chose, and only a terminal, which is no tab, acts as the body's default brain.
+ */
+function carried(): { endpoint: string, ref: string, name: string } | { error: string } {
   const credentials = readCredentials()
   if (!credentials) return { error: 'Not connected. Run: subcortex connect' }
   const pid = thisTab()
@@ -227,10 +248,15 @@ function sender(): { ref: string, name: string, credential: string } | { error: 
   const binding = pid === null ? null : read(pid)
   const ref = pid === null ? credentials.brainRef : binding?.brainRef ?? null
   const name = (pid === null ? credentials.brainName : binding?.brainName) ?? ref ?? 'this brain'
-  if (!ref) return { error: 'This session carries no brain, so it has nobody to send as. Run: subcortex use <brain>' }
-  const credential = brainCredential(ref)
-  if (!credential) return { error: `This machine holds no presence for ${name}. Run: subcortex use ${name}` }
-  return { ref, name, credential }
+  if (!ref) return { error: 'This session carries no brain, so it has nobody to act as. Run: subcortex use <brain>' }
+  return { endpoint: credentials.endpoint, ref, name }
+}
+
+/** The collaborations of the brain this tab carries, from the console. */
+async function collaborationsOf(endpoint: string, ref: string): Promise<Collaboration[]> {
+  const answer = await consoleTool(endpoint, ref, 'list_collaborations')
+  if (!answer.ok) throw new Error(answer.text)
+  return (answer.structured.collaborations as Collaboration[] | undefined) ?? []
 }
 
 export async function cmdSend(to: string | undefined, text: string, options: SendOptions = {}): Promise<number> {
@@ -253,15 +279,31 @@ export async function cmdSend(to: string | undefined, text: string, options: Sen
   const resolution = matches.length === 1
     ? { kind: 'one' as const, brain: matches[0]! }
     : resolveBrain(eligible, to)
-  if (resolution.kind !== 'one') {
-    const detail = resolution.kind === 'ambiguous'
-      ? ` Choose a Brain ref: ${resolution.candidates.map(describeCandidate).join(', ')}.`
-      : ' Choose a Brain in the sender’s project.'
+  // And brains in other accounts this one collaborates with, named by what the pairing shows (R8).
+  // Both are looked at, so a name that fits a colleague and a collaborator is a question, never a
+  // guess that sends to the wrong account.
+  const active = (await collaborationsOf(credentials.endpoint, from.ref)).filter(item => item.state === 'active')
+  const across = resolveCollaborator(active, to)
+
+  const localOne = resolution.kind === 'one'
+  const acrossOne = across.kind === 'one'
+  if (acrossOne && resolution.kind === 'none') {
+    return sendAcross(credentials.endpoint, from, across.collaboration, text, options)
+  }
+  if (!localOne || across.kind !== 'none') {
+    const candidates = [
+      ...(resolution.kind === 'one' ? [resolution.brain] : resolution.kind === 'ambiguous' ? resolution.candidates : []).map(describeCandidate),
+      ...(across.kind === 'one' ? [across.collaboration] : across.kind === 'ambiguous' ? across.candidates : [])
+        .map(item => `${describeCollaborator(item.other)}, another account: ${item.id}`)
+    ]
+    const detail = candidates.length > 0
+      ? ` More than one brain answers to it. Choose one by its ref: ${candidates.join('; ')}.`
+      : ' Choose a brain in the sender’s project, or a collaborator (`subcortex collaborate list`).'
     process.stderr.write(`Could not resolve recipient "${to}".${detail}\n`)
     return 1
   }
 
-  const recipient = resolution.brain
+  const recipient = (resolution as { brain: { ref: string, name: string } }).brain
   const response = await fetch(`${credentials.endpoint}/api/v1/connective/body/messages`, {
     method: 'POST',
     headers: {
@@ -291,6 +333,119 @@ export async function cmdSend(to: string | undefined, text: string, options: Sen
       : receipt.delivered_to === undefined ? '' : ` Delivered to ${receipt.delivered_to} live Presence${receipt.delivered_to === 1 ? '' : 's'}.`)
     + '\n')
   return 0
+}
+
+/**
+ * Send to a brain in another account, over the collaboration with it.
+ *
+ * Through the console, which resolves the other side from the collaboration and never from an id
+ * this body names; the engine checks the link again on delivery. The message goes out as the brain
+ * this tab carries, named by `X-Brain-Ref`.
+ */
+async function sendAcross(endpoint: string, from: { ref: string, name: string }, collaboration: Collaboration, text: string, options: SendOptions): Promise<number> {
+  const answer = await consoleTool(endpoint, from.ref, 'send_message', {
+    collaboration: collaboration.id,
+    body: text,
+    ...(options.thread ? { thread: options.thread } : {})
+  })
+  if (!answer.ok) {
+    process.stderr.write(`Could not send to ${describeCollaborator(collaboration.other)}: ${answer.text}\n`)
+    return 1
+  }
+  const seq = answer.structured.seq
+  const delivered = answer.structured.deliveredTo as number | undefined
+  process.stdout.write(`Recorded message #${seq} from ${from.name} to ${describeCollaborator(collaboration.other)}, another account.`
+    + (delivered === 0
+      ? ' No session carrying it is open; it arrives when one opens.'
+      : delivered === undefined ? '' : ` Delivered to ${delivered} live Presence${delivered === 1 ? '' : 's'}.`)
+    + '\n')
+  return 0
+}
+
+/**
+ * `collaborate new | start <key | -> | list | end <collaborator>`: collaboration with brains in
+ * other accounts, for the brain this tab carries.
+ *
+ * Confirming a request and letting a brain accept collaboration are not here, and must never be:
+ * each is a person's consent, given in the SubCortex console.
+ */
+export async function cmdCollaborate(sub: string | undefined, rest: string[], stdin: () => Promise<string> = readStdin): Promise<number> {
+  const carrying = carried()
+  if ('error' in carrying) {
+    process.stderr.write(`${carrying.error}\n`)
+    return 1
+  }
+  const { endpoint, ref, name } = carrying
+
+  switch (sub) {
+    case 'new': {
+      const answer = await consoleTool(endpoint, ref, 'issue_collaboration_key')
+      if (!answer.ok) {
+        process.stderr.write(`${answer.text}\n`)
+        return 1
+      }
+      process.stdout.write(
+        `Pairing key for ${name}: ${String(answer.structured.key)}\n`
+        + `It works once, until ${String(answer.structured.expiresAt)}. Hand it to the person you mean to collaborate with;\n`
+        + 'they run /subcortex:collaborate-start with it. Nothing connects until both of you confirm in the SubCortex console.\n'
+      )
+      return 0
+    }
+    case 'start': {
+      const key = (rest.length === 1 && rest[0] === '-' ? await stdin() : rest.join(' ')).trim()
+      if (!key) {
+        process.stderr.write('Usage: subcortex collaborate start <key | ->\n')
+        return 1
+      }
+      const answer = await consoleTool(endpoint, ref, 'redeem_collaboration_key', { key })
+      if (!answer.ok) {
+        process.stderr.write(`${answer.text}\n`)
+        return 1
+      }
+      const made = answer.structured.collaboration as Collaboration
+      process.stdout.write(
+        `Requested: ${name} asks to collaborate with ${describeCollaborator(made.other)}.\n`
+        + `Nothing connects until you and ${made.other.accountName} both confirm in the SubCortex console. `
+        + `The request lapses at ${String(made.requestExpiresAt)}.\n`
+      )
+      return 0
+    }
+    case 'list':
+    case undefined: {
+      const all = await collaborationsOf(endpoint, ref)
+      process.stdout.write(all.length === 0
+        ? `${name} has no collaborations.\n`
+        : `${name}'s collaborations:\n${all.map(item => `  ${describeCollaboration(item)}\n`).join('')}`)
+      return 0
+    }
+    case 'end': {
+      const who = rest.join(' ').trim()
+      if (!who) {
+        process.stderr.write('Usage: subcortex collaborate end <collaborator>\n')
+        return 1
+      }
+      const resolution = resolveCollaborator((await collaborationsOf(endpoint, ref)).filter(item => item.state !== 'ended'), who)
+      if (resolution.kind === 'none') {
+        process.stderr.write(`${name} has no collaboration with "${who}". See: subcortex collaborate list\n`)
+        return 1
+      }
+      if (resolution.kind === 'ambiguous') {
+        process.stderr.write(`More than one collaboration answers to "${who}", so none was ended. Name it by its id:\n`
+          + resolution.candidates.map(item => `  ${describeCollaboration(item)}\n`).join(''))
+        return 1
+      }
+      const answer = await consoleTool(endpoint, ref, 'end_collaboration', { collaboration: resolution.collaboration.id })
+      if (!answer.ok) {
+        process.stderr.write(`${answer.text}\n`)
+        return 1
+      }
+      process.stdout.write(`Ended: ${name} and ${describeCollaborator(resolution.collaboration.other)} no longer message each other.\n`)
+      return 0
+    }
+    default:
+      process.stderr.write('Usage: subcortex collaborate new | start <key | -> | list | end <collaborator>\n')
+      return 1
+  }
 }
 
 /**
@@ -364,6 +519,7 @@ async function main(): Promise<void> {
       code = await cmdSend(parsed.to, text, { thread: parsed.thread })
       break
     }
+    case 'collaborate': code = await cmdCollaborate(rest[0], rest.slice(1)); break
     case 'inbox': code = await cmdInbox(); break
     case 'disconnect': code = await cmdDisconnect(); break
     case 'token': {
@@ -374,7 +530,8 @@ async function main(): Promise<void> {
     }
     default:
       process.stdout.write(
-        'subcortex connect | use <brain> | leave | status | send <brain> [--thread <thread>] <message | -> | inbox | disconnect\n'
+        'subcortex connect | use <brain> | leave | status | send <brain> [--thread <thread>] <message | -> '
+        + '| collaborate new | start <key> | list | end <collaborator> | inbox | disconnect\n'
       )
       code = command ? 1 : 0
   }

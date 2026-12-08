@@ -1,6 +1,6 @@
 {
   "name": "subcortex",
-  "version": "0.3.2",
+  "version": "0.4.0",
   "description": "SubCortex cognitive infrastructure for Claude Code — a brain this session carries, with persistent memory, enforcement gates, and messages from the other tools it is live in.",
   "author": {
     "name": "Lunari",
