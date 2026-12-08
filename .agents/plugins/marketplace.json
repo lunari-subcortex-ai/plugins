@@ -12,18 +12,6 @@
         "authentication": "ON_INSTALL"
       },
       "category": "Productivity"
-    },
-    {
-      "name": "subcortex-delivery",
-      "source": {
-        "source": "local",
-        "path": "./codex/plugins/subcortex-delivery"
-      },
-      "policy": {
-        "installation": "AVAILABLE",
-        "authentication": "ON_INSTALL"
-      },
-      "category": "Productivity"
     }
   ]
 }

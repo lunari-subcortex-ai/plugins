@@ -29,25 +29,30 @@ test('sends in user turns and continues exchanges across peers and threads on Wa
           }
           return { data: [{ items: wakes.map(wake => ({ type: 'functionCallOutput', ...wake.toolOutput })) }] }
         }
-        assert.equal(params.tool, 'list_my_brains')
-        return {
-          structuredContent: {
-            active,
-            brains: [
-              { ref: 'engineering:brian', name: 'Brian', projectName: 'Engineering' },
-              { ref: 'engineering:jill', name: 'Jill', projectName: 'Engineering' },
-              { ref: 'engineering:lee', name: 'Lee', projectName: 'Engineering' },
-              { ref: 'personal:jill', name: 'Jill', projectName: 'Personal' },
-            ],
-          },
-        }
+        assert.fail(`Unexpected app-server request ${method}`)
       },
       close() {},
     }),
-    authorizePresence: async (_, { openBrowser }) => {
-      openBrowser(new URL('https://api.subcortex.app/authorize'))
-      await new Promise(resolve => { approved = resolve })
-      return { brain: { ref: 'engineering:brian', name: 'Brian' }, credential: 'fixture-presence' }
+    session: {
+      async connect(threadId, openBrowser) {
+        assert.equal(threadId, 'codex-thread')
+        openBrowser(new URL('https://api.subcortex.app/authorize'))
+        await new Promise(resolve => { approved = resolve })
+        return { brain: { ref: 'engineering:brian', name: 'Brian' }, credential: 'fixture-presence' }
+      },
+      async list() {
+        return {
+          active,
+          brains: [
+            { ref: 'engineering:brian', name: 'Brian', projectName: 'Engineering' },
+            { ref: 'engineering:jill', name: 'Jill', projectName: 'Engineering' },
+            { ref: 'engineering:lee', name: 'Lee', projectName: 'Engineering' },
+            { ref: 'personal:jill', name: 'Jill', projectName: 'Personal' },
+          ],
+        }
+      },
+      async claimStream() { return async () => {} },
+      registerTools() {},
     },
     createBody: ({ onMessage, onStateChange, credential }) => {
       assert.equal(credential, 'fixture-presence')
@@ -71,12 +76,12 @@ test('sends in user turns and continues exchanges across peers and threads on Wa
   const message = { recipient: 'Jill', message: ' Ready for the test. ', thread: 'coordination' }
   assert.equal((await call('send_message', message)).isError, true)
 
-  const signIn = await call('connect_delivery', {})
+  const signIn = await call('connect_subcortex', {})
   assert.match(signIn.content[0].text, /https:\/\/api.subcortex.app\/authorize/)
   approved()
   await new Promise(resolve => setImmediate(resolve))
 
-  assert.match((await call('connect_delivery', {})).content[0].text, /connected to Brian/)
+  assert.match((await call('connect_subcortex', {})).content[0].text, /connected to Brian/)
   assert.equal((await call('send_message', message, 'other-thread')).isError, true)
   assert.match((await call('send_message', message)).content[0].text, /Send during a user turn or a SubCortex Wake/)
   assert.equal(sends.length, 0)
@@ -89,7 +94,7 @@ test('sends in user turns and continues exchanges across peers and threads on Wa
   await receive(arrival)
   await receive(arrival)
   assert.equal(wakes.length, 1)
-  assert.match((await call('connect_delivery', {})).content[0].text, /streaming.*received: #43.*recorded: #43/i)
+  assert.match((await call('connect_subcortex', {})).content[0].text, /streaming.*received: #43.*recorded: #43/i)
   assert.equal(wakes[0].input.length, 0)
   const attribution = JSON.parse(wakes[0].toolOutput.output)
   assert.equal(attribution.from, 'Jill')
@@ -111,8 +116,8 @@ test('sends in user turns and continues exchanges across peers and threads on Wa
     assert.equal(sends.at(-1).thread, thread)
     assert.equal(sends.at(-1).to, isJill ? 'jill' : 'lee')
   }
-  await receive({ ...arrival, id: 'other-brain', seq: 56, to: 'lee' })
-  assert.equal((await call('send_message', message)).isError, true)
+  await assert.rejects(receive({ ...arrival, id: 'other-brain', seq: 56, to: 'lee' }), /does not match/)
+  assert.equal(wakes.length, 13)
   active = 'engineering:jill'
   assert.equal((await call('send_message', message)).isError, true)
   assert.equal(sends.length, 14)
@@ -126,7 +131,6 @@ test('restarts delivery with a saved Presence and skips browser authorization', 
       request: async () => ({ structuredContent: { active: enrollment.brain.ref, brains: [] } }),
       close() {},
     }),
-    authorizePresence: async () => assert.fail('restarted OAuth instead of reusing the Presence'),
     createBody: ({ credential }) => {
       assert.equal(credential, enrollment.credential)
       return {
@@ -134,12 +138,13 @@ test('restarts delivery with a saved Presence and skips browser authorization', 
         async stop() {},
       }
     },
-    store: {
-      async read(thread, ref) {
+    session: {
+      async connect(thread) {
         assert.equal(thread, 'codex-thread')
-        assert.equal(ref, enrollment.brain.ref)
         return enrollment
       },
+      async claimStream() { return async () => {} },
+      registerTools() {},
     },
   })
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
@@ -147,7 +152,7 @@ test('restarts delivery with a saved Presence and skips browser authorization', 
   await Promise.all([server.connect(serverTransport), client.connect(clientTransport)])
   t.after(() => client.close())
   const result = await client.callTool({
-    name: 'connect_delivery', arguments: {}, _meta: { threadId: 'codex-thread' },
+    name: 'connect_subcortex', arguments: {}, _meta: { threadId: 'codex-thread' },
   })
   assert.match(result.content[0].text, /connected to Brian/)
   assert.equal(started, 1)

@@ -2,8 +2,9 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
   "mcpServers": {
     "subcortex": {
-      "type": "streamable-http",
-      "url": "https://api.subcortex.app/api/mcp"
+      "type": "stdio",
+      "command": "node",
+      "args": ["${PLUGIN_ROOT}/server.cjs"]
     }
   }
 }

@@ -1,52 +1,41 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { ConnectiveBody, PresenceUnauthorizedError, RevokedError } from '@subcortex-ai/sdk'
 import { z } from 'zod'
-import { authorize } from './authorize.mjs'
-import { deliverToCodex, listBrains, openCodex } from './codex.mjs'
+import { deliverToCodex, openCodex } from './codex.mjs'
 
 const endpoint = 'https://api.subcortex.app'
 export function createMessagingServer({
   openAppServer = openCodex,
-  authorizePresence = authorize,
   createBody = options => new ConnectiveBody(options),
-  store,
-} = {}) {
-  const server = new McpServer({ name: 'SubCortex Messaging', version: '0.1.6' })
-  let connection
+  session,
+}) {
+  const server = new McpServer({ name: 'SubCortex', version: '0.3.0' })
+  const connections = new Map()
 
   function reply(text, isError = false) {
     return { content: [{ type: 'text', text }], isError }
   }
 
   async function openDelivery(candidate, ready) {
-    candidate.codex = await openAppServer()
-    candidate.ref = (await listBrains(candidate.codex, candidate.threadId)).active
-    let enrollment = await store?.read(candidate.threadId, candidate.ref)
-    if (enrollment) {
-      try {
-        await attach(candidate, enrollment)
-        return
-      } catch (error) {
-        if (!(error instanceof PresenceUnauthorizedError || error instanceof RevokedError)) throw error
-        await store?.clear(candidate.threadId, candidate.ref)
-      }
-    }
-
-    enrollment = await authorizePresence(endpoint, {
-      callbackMessage: 'Return to Codex. SubCortex Messaging is finishing the connection.',
-      openBrowser(url) {
-        candidate.url = url.href
-        ready()
-      },
+    const enrollment = await session.connect(candidate.threadId, url => {
+      candidate.url = url.href
+      ready()
     })
-    if (enrollment.brain.ref !== candidate.ref) {
-      throw new Error('Choose the Brain already connected to this Codex conversation.')
+    candidate.ref = enrollment.brain.ref
+    candidate.instructions = enrollment.instructions
+    try {
+      candidate.codex = await openAppServer()
+    } catch (error) {
+      candidate.name = enrollment.brain.name
+      candidate.url = undefined
+      candidate.error = error.message
+      return
     }
-    await store?.write(candidate.threadId, enrollment)
     await attach(candidate, enrollment)
   }
 
   async function attach(candidate, enrollment) {
+    candidate.credential = enrollment.credential
     candidate.body = createBody({
       endpoint,
       credential: enrollment.credential,
@@ -54,6 +43,7 @@ export function createMessagingServer({
       async onMessage(message) {
         candidate.lastReceived = message.seq
         const { brains } = await verifyBrain(candidate)
+        if (message.to !== agentId(candidate.ref)) throw new Error('Delivery does not match this conversation’s Brain.')
         const project = candidate.ref.split(':')[0]
         const nameOf = id => brains.find(brain => brain.ref === `${project}:${id}`)?.name
         await deliverToCodex(candidate.codex, candidate.threadId, {
@@ -71,13 +61,38 @@ export function createMessagingServer({
         }
       },
     })
-    await candidate.body.start()
     candidate.name = enrollment.brain.name
     candidate.url = undefined
+    await startStream(candidate)
+    if (!candidate.releaseStream) {
+      candidate.state = 'streaming in another conversation for this Brain'
+      candidate.standby = setInterval(() => {
+        if (candidate.starting) return
+        candidate.starting = startStream(candidate).catch(() => {
+          candidate.error = 'SubCortex could not resume delivery. Ask to reconnect.'
+          clearInterval(candidate.standby)
+        }).finally(() => { candidate.starting = undefined })
+      }, 2000)
+      candidate.standby.unref()
+    }
+  }
+
+  async function startStream(candidate) {
+    candidate.releaseStream = await session.claimStream(candidate.ref, candidate.credential)
+    if (!candidate.releaseStream) return
+    clearInterval(candidate.standby)
+    try {
+      await candidate.body.start()
+    } catch (error) {
+      if (error instanceof PresenceUnauthorizedError || error instanceof RevokedError) {
+        await session.forgetPresence(candidate.ref, candidate.credential)
+      }
+      throw error
+    }
   }
 
   async function verifyBrain(candidate) {
-    const brains = await listBrains(candidate.codex, candidate.threadId)
+    const brains = await session.list(candidate.threadId)
     if (brains.active !== candidate.ref) {
       candidate.error = 'The active Brain changed. Reconnect messaging for this conversation.'
       throw new Error(candidate.error)
@@ -86,38 +101,39 @@ export function createMessagingServer({
   }
 
   async function closeDelivery(candidate) {
+    clearInterval(candidate.standby)
     try {
+      await candidate.starting
       await candidate.body?.stop()
     } finally {
-      candidate.codex?.close()
+      try { await candidate.releaseStream?.() } finally { candidate.codex?.close() }
     }
   }
 
-  server.registerTool('connect_delivery', {
-    title: 'Connect messaging',
-    description: 'Enable SubCortex messaging for this conversation. Returns the sign-in link if approval is needed.',
+  server.registerTool('connect_subcortex', {
+    title: 'Connect SubCortex',
+    description: 'Connect this conversation. Returns the sign-in link if approval is needed.',
     inputSchema: {},
-  }, async (_, extra) => {
-    const threadId = extra._meta?.threadId
+  }, (_, extra) => connect(extra._meta?.threadId))
+
+  async function connect(threadId) {
     if (typeof threadId !== 'string' || !threadId) return reply('Codex did not identify the current conversation.', true)
-    if (connection && connection.threadId !== threadId) {
-      return reply('This messaging connection belongs to another Codex conversation.', true)
-    }
+    let connection = connections.get(threadId)
     if (connection?.error) {
-      const error = connection.error
       const failed = connection
+      connections.delete(threadId)
       connection = undefined
       try {
         await closeDelivery(failed)
-        if (failed.credentialRefused) await store?.clear(failed.threadId, failed.ref)
+        if (failed.credentialRefused) await session.forgetPresence(failed.ref, failed.credential)
       } catch {
         return reply('Could not release the previous messaging connection. Reload Codex and try again.', true)
       }
-      return reply(error, true)
     }
     if (!connection) {
       const candidate = { threadId }
       connection = candidate
+      connections.set(threadId, candidate)
       candidate.ready = new Promise(resolve => {
         openDelivery(candidate, resolve).then(resolve, error => {
           candidate.error = error.message
@@ -127,18 +143,20 @@ export function createMessagingServer({
     }
     const candidate = connection
     await candidate.ready
-    if (candidate.error) return reply(candidate.error, true)
+    if (candidate.error && !candidate.name) return reply(candidate.error, true)
     if (candidate.name) {
-      const status = [`Messaging connected to ${candidate.name}.`]
+      const status = [`SubCortex connected to ${candidate.name}.`]
       if (candidate.state) status.push(`Delivery state: ${candidate.state}.`)
+      if (candidate.error) status.push(`Messaging needs attention. ${candidate.error}`)
       if (candidate.lastReceived !== undefined) status.push(`Last received: #${candidate.lastReceived}.`)
       if (candidate.lastRecorded !== undefined) status.push(`Last recorded: #${candidate.lastRecorded}.`)
-      return reply(status.join(' '))
+      return reply([status.join(' '), candidate.instructions].filter(Boolean).join('\n\n'))
     }
-    return reply(`Open this link to authorize SubCortex Messaging for this conversation: ${candidate.url}`)
-  })
+    return reply(`Open this link to authorize SubCortex: ${candidate.url}`)
+  }
 
   function connectionFor(threadId) {
+    const connection = connections.get(threadId)
     return connection?.name && !connection.error && connection.threadId === threadId
       ? connection
       : null
@@ -187,7 +205,7 @@ export function createMessagingServer({
     },
   }, async ({ recipient, message, project, thread }, extra) => {
     const candidate = connectionFor(extra._meta?.threadId)
-    if (!candidate) return reply('Connect messaging in this conversation before sending.', true)
+    if (!candidate) return reply('Connect SubCortex in this conversation before sending.', true)
     try {
       const { brains } = await verifyBrain(candidate)
       const brain = findRecipient(candidate, brains, recipient, project)
@@ -205,7 +223,16 @@ export function createMessagingServer({
   })
 
   server.server.onclose = () => {
-    if (connection) void closeDelivery(connection).catch(() => {})
+    for (const connection of connections.values()) void closeDelivery(connection).catch(() => {})
   }
+  session.registerTools(server, async (threadId, change) => {
+    const previous = connections.get(threadId)
+    if (previous) {
+      connections.delete(threadId)
+      await closeDelivery(previous)
+    }
+    await change()
+    return connect(threadId)
+  })
   return server
 }

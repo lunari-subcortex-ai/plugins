@@ -44,7 +44,7 @@ test('completes the browser exchange and keeps its Presence credential inside th
         assert.equal(form.get('redirect_uri'), redirectUri)
         assert.ok(form.get('code_verifier'))
         return json({
-          access_token: 'fixture-access', token_type: 'Bearer',
+          access_token: 'fixture-access', refresh_token: 'fixture-refresh', token_type: 'Bearer',
           subcortex: { brain: { ref: 'project:brian', name: 'Brian' }, presence: { credential: 'fixture-presence' } },
         })
       }
@@ -57,8 +57,7 @@ test('completes the browser exchange and keeps its Presence credential inside th
   t.after(() => server.close())
   origin = `http://127.0.0.1:${server.address().port}`
 
-  const result = await authorize(origin, {
-    async openBrowser(url) {
+  async function openBrowser(url) {
       const lines = []
       await openInBrowser(url, {
         launch: async () => { throw Object.assign(new Error('Browser helper missing'), { code: 'ENOENT' }) },
@@ -75,10 +74,14 @@ test('completes the browser exchange and keeps its Presence credential inside th
       assert.equal((await fetch(callback)).status, 400)
       callback.searchParams.set('state', url.searchParams.get('state'))
       assert.equal((await fetch(callback)).status, 200)
-    },
-  })
+  }
+  const result = await authorize(origin, { openBrowser })
   assert.ok(challenge)
   assert.deepEqual(result, { brain: { ref: 'project:brian', name: 'Brian' }, credential: 'fixture-presence' })
+  const grant = await authorize(origin, { openBrowser, bodyAuthorization: true })
+  assert.equal(grant.clientId, 'fixture-public-client')
+  assert.equal(grant.refreshToken, 'fixture-refresh')
+  assert.equal(grant.presence, 'fixture-presence')
 })
 
 test('connects through the Codex Unix WebSocket and verifies the active Brain', async t => {

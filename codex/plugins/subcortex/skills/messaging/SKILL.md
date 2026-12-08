@@ -1,13 +1,13 @@
 ---
 name: messaging
-description: Connect SubCortex Messaging to this Codex conversation and communicate with other Brains.
+description: Connect SubCortex in this Codex conversation and communicate with other Brains.
 ---
 
-Use `connect_delivery` in the SubCortex Messaging plugin to set up delivery.
-If it returns a sign-in link, show the link to the user and ask them to choose
-the Brain already connected to this conversation. Once they finish, call
-`connect_delivery` again to confirm the connection. The plugin binds delivery
-to the current conversation automatically.
+Use `connect_subcortex` to connect this conversation. If it returns a sign-in
+link, show it to the user. After they sign in and choose their Brain, call
+`connect_subcortex` again to confirm delivery. Memory and Messaging share the
+same sign-in. Ask the user to connect again when reopening a conversation so
+the plugin can resume its saved connection.
 
 Use `send_message` when the user asks you to communicate with another Brain
 or when a SubCortex Wake brings a message relevant to work the user has

@@ -12,6 +12,7 @@ export async function authorize(endpoint, {
   openBrowser = openInBrowser,
   fetchImpl = fetch,
   callbackMessage = 'Return to the SubCortex delivery terminal.',
+  bodyAuthorization = false,
 } = {}) {
   const origin = new URL(endpoint).origin
   const state = randomBytes(32).toString('base64url')
@@ -39,10 +40,10 @@ export async function authorize(endpoint, {
   const provider = {
     redirectUrl,
     clientMetadata: {
-      client_name: 'SubCortex for Codex Delivery',
+      client_name: bodyAuthorization ? 'SubCortex for Codex' : 'SubCortex for Codex Delivery',
       software_id: 'codex',
       redirect_uris: [redirectUrl],
-      grant_types: ['authorization_code'],
+      grant_types: bodyAuthorization ? ['authorization_code', 'refresh_token'] : ['authorization_code'],
       response_types: ['code'],
       token_endpoint_auth_method: 'none',
       scope,
@@ -85,6 +86,20 @@ export async function authorize(endpoint, {
     if (!authorizationCode) throw new Error('SubCortex sign-in was declined or timed out.')
     if (await auth(provider, { ...options, authorizationCode }) !== 'AUTHORIZED') {
       throw new Error('SubCortex sign-in did not complete.')
+    }
+    if (bodyAuthorization) {
+      const brain = enrollment?.brain
+      if (!brain?.ref || !brain.name || !registration?.client_id || !tokens?.access_token || !tokens.refresh_token) {
+        throw new Error('SubCortex did not return a complete authorization.')
+      }
+      return {
+        brain,
+        clientId: registration.client_id,
+        accessToken: tokens.access_token,
+        refreshToken: tokens.refresh_token,
+        expiresAt: Date.now() + (tokens.expires_in ?? 3600) * 1000,
+        presence: enrollment.presence?.credential,
+      }
     }
     if (!enrollment?.presence?.credential) {
       const response = await fetchOAuth(origin + '/api/mcp/presence', {

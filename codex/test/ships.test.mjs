@@ -5,9 +5,9 @@ import { test } from 'node:test'
 import { build } from 'esbuild'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
-const bundle = 'plugins/subcortex-delivery/server.cjs'
+const bundle = 'plugins/subcortex/server.cjs'
 
-test('ships a Messaging server built from the current source', async () => {
+test('ships a SubCortex server built from the current source', async () => {
   const shipped = await readFile(new URL(`../${bundle}`, import.meta.url))
   const { outputFiles: [rebuilt] } = await build({
     absWorkingDir: root,
