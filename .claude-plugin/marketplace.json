@@ -10,7 +10,7 @@
       "name": "subcortex",
       "source": "./claude-code",
       "description": "A brain this Claude Code session carries: persistent memory, enforcement gates, and messages from the other tools that brain is live in.",
-      "version": "0.3.1"
+      "version": "0.3.2"
     }
   ]
 }

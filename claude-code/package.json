@@ -1,6 +1,6 @@
 {
   "name": "@subcortex-ai/claude-code-plugin",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "SubCortex cognitive infrastructure plugin for Claude Code — persistent memory, enforcement, and cross-session decision tracking",
   "type": "module",
   "private": true,

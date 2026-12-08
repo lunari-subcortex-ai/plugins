@@ -3209,7 +3209,7 @@ function brainCredential(brainRef) {
 import { createHash, randomBytes } from "crypto";
 import { createServer } from "http";
 import { spawn } from "child_process";
-import { mkdirSync as mkdirSync2, statSync, unlinkSync as unlinkSync2, writeFileSync as writeFileSync2 } from "fs";
+import { mkdirSync as mkdirSync2, readFileSync as readFileSync2, statSync, unlinkSync as unlinkSync2, writeFileSync as writeFileSync2 } from "fs";
 import { homedir as homedir2 } from "os";
 import { dirname as dirname2, join as join2 } from "path";
 var DEFAULT_ENDPOINT = "https://api.subcortex.app";
@@ -3244,15 +3244,46 @@ async function register(metadata, redirectUri) {
   if (!client.client_id) throw new Error("Registration returned no client_id");
   return client.client_id;
 }
-function openBrowser(url) {
-  const opener = process.platform === "darwin" ? "open" : process.platform === "win32" ? "start" : "xdg-open";
-  try {
-    const child = spawn(opener, [url], { detached: true, stdio: "ignore" });
-    child.on("error", () => {
-    });
-    child.unref();
-  } catch {
+function browserOpeners(platform, isWsl) {
+  if (platform === "darwin") return [["open", []]];
+  if (platform === "win32") return [["rundll32", ["url.dll,FileProtocolHandler"]]];
+  if (isWsl) {
+    return [
+      ["wslview", []],
+      ["rundll32.exe", ["url.dll,FileProtocolHandler"]],
+      ["/mnt/c/Windows/System32/rundll32.exe", ["url.dll,FileProtocolHandler"]],
+      ["xdg-open", []]
+    ];
   }
+  return [["xdg-open", []]];
+}
+function runningUnderWsl() {
+  if (process.platform !== "linux") return false;
+  if (process.env.WSL_DISTRO_NAME) return true;
+  try {
+    return /microsoft/i.test(readFileSync2("/proc/version", "utf-8"));
+  } catch {
+    return false;
+  }
+}
+async function openBrowser(url) {
+  if (process.env.SUBCORTEX_NO_BROWSER) return false;
+  for (const [program, args] of browserOpeners(process.platform, runningUnderWsl())) {
+    const started = await new Promise((resolve) => {
+      try {
+        const child = spawn(program, [...args, url], { detached: true, stdio: "ignore" });
+        child.once("error", () => resolve(false));
+        child.once("spawn", () => {
+          child.unref();
+          resolve(true);
+        });
+      } catch {
+        resolve(false);
+      }
+    });
+    if (started) return true;
+  }
+  return false;
 }
 async function connect(endpointOption) {
   const endpoint = (endpointOption ?? process.env.SUBCORTEX_ENDPOINT ?? DEFAULT_ENDPOINT).replace(/\/+$/, "");
@@ -3275,13 +3306,20 @@ async function connect(endpointOption) {
     authorize.searchParams.set("scope", SCOPES.join(" "));
     authorize.searchParams.set("resource", `${endpoint}/api/mcp`);
     const url = authorize.toString();
-    process.stderr.write(`
-Authorize Claude Code by opening this URL in your browser:
+    const opened = await openBrowser(url);
+    process.stderr.write(
+      opened ? `
+Opened your browser at SubCortex to sign in. If no browser window appeared, open this link:
 
 ${url}
 
-`);
-    openBrowser(url);
+` : `
+Could not open a browser here. Open this link to sign in:
+
+${url}
+
+`
+    );
     const code = await waitForCode;
     const tokens = await exchange(metadata, { clientId, code, verifier, redirectUri, endpoint });
     const credentials = {
@@ -3322,12 +3360,24 @@ async function exchange(metadata, input) {
   if (!response.ok) throw new Error(`Token exchange failed: ${response.status} ${await response.text()}`);
   return await response.json();
 }
-async function listen(path, state) {
+var CONNECT_WAIT_MS = 10 * 60 * 1e3;
+async function listen(path, state, waitMs = CONNECT_WAIT_MS) {
   let resolveCode;
   let rejectCode;
   const waitForCode = new Promise((resolve, reject) => {
-    resolveCode = resolve;
-    rejectCode = reject;
+    const timer = setTimeout(
+      () => reject(new Error("The sign-in was not finished within 10 minutes. Run /subcortex:subcortex-connect again.")),
+      waitMs
+    );
+    timer.unref();
+    resolveCode = (code) => {
+      clearTimeout(timer);
+      resolve(code);
+    };
+    rejectCode = (error) => {
+      clearTimeout(timer);
+      reject(error);
+    };
   });
   const server = createServer((request, response) => {
     const url = new URL(request.url ?? "/", "http://127.0.0.1");
@@ -3502,4 +3552,4 @@ export {
   agentIdOf,
   BrainDirectory
 };
-//# sourceMappingURL=chunk-QPPPMGU4.js.map
+//# sourceMappingURL=chunk-ZYL2EGLG.js.map

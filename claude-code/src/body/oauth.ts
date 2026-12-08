@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import { createServer } from 'node:http'
 import { spawn } from 'node:child_process'
 import { AddressInfo } from 'node:net'
-import { mkdirSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { accessTokenIsFresh, readCredentials, rememberBrainCredential, writeCredentials, type BodyCredentials } from './credentials'
@@ -68,20 +68,68 @@ async function register(metadata: Metadata, redirectUri: string): Promise<string
 }
 
 /** Open the person's browser, and say so plainly when it cannot be opened. */
-function openBrowser(url: string): void {
-  const opener = process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'start' : 'xdg-open'
-  try {
-    const child = spawn(opener, [url], { detached: true, stdio: 'ignore' })
-    // **A missing opener arrives as an event, not a throw.** `spawn` reports ENOENT by emitting
-    // `error` asynchronously, so the try/catch around it never sees it and an unhandled `error`
-    // on a child process takes the whole thing down. A machine with no `xdg-open` — a server, a
-    // bare container, WSL without a desktop — is exactly where somebody connects from, and there
-    // the URL is already printed, so there is nothing to do but ignore it.
-    child.on('error', () => {})
-    child.unref()
-  } catch {
-    // Nothing to do: the caller has already printed the URL.
+/**
+ * The programs that can open a URL in the person's browser here, most specific first.
+ *
+ * Measured on 2026-12-08, when connecting from Claude Code on WSL printed the sign-in link into a
+ * tool's output, which nobody reads, and opened nothing: the only opener tried was `xdg-open`, which
+ * WSL does not have. Windows' own `rundll32.exe` is reachable from WSL and opens the Windows default
+ * browser; `wslview` does the same where wslu is installed. On native Windows the old code ran
+ * `start`, which is a cmd.exe built-in and not a program, so it never opened there either.
+ * `rundll32 url.dll,FileProtocolHandler` takes the URL as one argument with no shell in between, so
+ * the `&` in an OAuth URL cannot split it.
+ */
+export function browserOpeners(platform: NodeJS.Platform, isWsl: boolean): Array<[string, string[]]> {
+  if (platform === 'darwin') return [['open', []]]
+  if (platform === 'win32') return [['rundll32', ['url.dll,FileProtocolHandler']]]
+  if (isWsl) {
+    return [
+      ['wslview', []],
+      ['rundll32.exe', ['url.dll,FileProtocolHandler']],
+      ['/mnt/c/Windows/System32/rundll32.exe', ['url.dll,FileProtocolHandler']],
+      ['xdg-open', []],
+    ]
   }
+  return [['xdg-open', []]]
+}
+
+/** Whether this is Linux running under WSL, where the browser is the Windows one. */
+function runningUnderWsl(): boolean {
+  if (process.platform !== 'linux') return false
+  if (process.env.WSL_DISTRO_NAME) return true
+  try {
+    return /microsoft/i.test(readFileSync('/proc/version', 'utf-8'))
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Open the URL in the person's browser. Resolves whether a browser opener started.
+ *
+ * Tries each opener in turn: a missing program arrives as an asynchronous `error` event, not a
+ * throw, so each one is given a moment to report it before the next is tried. A started opener is
+ * as much as can be known from here; the caller says so, and prints the link either way.
+ */
+async function openBrowser(url: string): Promise<boolean> {
+  // For a machine with no browser to open (a server, CI, this repository's own tests).
+  if (process.env.SUBCORTEX_NO_BROWSER) return false
+  for (const [program, args] of browserOpeners(process.platform, runningUnderWsl())) {
+    const started = await new Promise<boolean>((resolve) => {
+      try {
+        const child = spawn(program, [...args, url], { detached: true, stdio: 'ignore' })
+        child.once('error', () => resolve(false))
+        child.once('spawn', () => {
+          child.unref()
+          resolve(true)
+        })
+      } catch {
+        resolve(false)
+      }
+    })
+    if (started) return true
+  }
+  return false
 }
 
 export interface ConnectResult {
@@ -125,8 +173,12 @@ export async function connect(endpointOption?: string): Promise<ConnectResult> {
     authorize.searchParams.set('resource', `${endpoint}/api/mcp`)
 
     const url = authorize.toString()
-    process.stderr.write(`\nAuthorize Claude Code by opening this URL in your browser:\n\n${url}\n\n`)
-    openBrowser(url)
+    const opened = await openBrowser(url)
+    process.stderr.write(
+      opened
+        ? `\nOpened your browser at SubCortex to sign in. If no browser window appeared, open this link:\n\n${url}\n\n`
+        : `\nCould not open a browser here. Open this link to sign in:\n\n${url}\n\n`
+    )
 
     const code = await waitForCode
     const tokens = await exchange(metadata, { clientId, code, verifier, redirectUri, endpoint })
@@ -189,12 +241,24 @@ async function exchange(
 }
 
 /** A loopback server that lives exactly as long as one authorization. */
-async function listen(path: string, state: string) {
+/**
+ * How long `connect` waits for the person to finish signing in: the life of the console's
+ * authorization request. Past it the request is dead, so waiting longer only holds a port and, run in
+ * the background as the connect command runs it, leaves a process nobody is waiting for.
+ */
+export const CONNECT_WAIT_MS = 10 * 60 * 1000
+
+export async function listen(path: string, state: string, waitMs = CONNECT_WAIT_MS) {
   let resolveCode: (code: string) => void
   let rejectCode: (error: Error) => void
   const waitForCode = new Promise<string>((resolve, reject) => {
-    resolveCode = resolve
-    rejectCode = reject
+    const timer = setTimeout(
+      () => reject(new Error('The sign-in was not finished within 10 minutes. Run /subcortex:subcortex-connect again.')),
+      waitMs
+    )
+    timer.unref()
+    resolveCode = (code) => { clearTimeout(timer); resolve(code) }
+    rejectCode = (error) => { clearTimeout(timer); reject(error) }
   })
 
   const server = createServer((request, response) => {

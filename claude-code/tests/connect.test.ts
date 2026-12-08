@@ -192,6 +192,8 @@ function browserFollowsPrintedUrl(): () => void {
 }
 
 beforeEach(async () => {
+  // The browser is played by `browserFollowsPrintedUrl`; never open a real one from a test run.
+  process.env.SUBCORTEX_NO_BROWSER = '1'
   seen = {}
   deliveredTo = 0
   home = mkdtempSync(join(tmpdir(), 'subcortex-plugin-'))
@@ -597,4 +599,26 @@ it('tells the person how many sessions took a message, and says so when none did
   expect(await said(0)).toContain('No session carrying it is open; it arrives when one opens.')
 
   forget(tabPid)
+})
+
+describe('opening the browser to sign in', () => {
+  it('uses the opener each platform has, Windows\' own on WSL, with no shell to split the URL', async () => {
+    const { browserOpeners } = await import('../src/body/oauth')
+    expect(browserOpeners('darwin', false)).toEqual([['open', []]])
+    expect(browserOpeners('linux', false)).toEqual([['xdg-open', []]])
+    // `start` is a cmd.exe built-in, not a program: the old opener never opened on Windows.
+    expect(browserOpeners('win32', false)).toEqual([['rundll32', ['url.dll,FileProtocolHandler']]])
+    // WSL has no xdg-open; the Windows browser is reached through wslview or rundll32.exe.
+    expect(browserOpeners('linux', true).map(([program]) => program))
+      .toEqual(['wslview', 'rundll32.exe', '/mnt/c/Windows/System32/rundll32.exe', 'xdg-open'])
+  })
+})
+
+describe('waiting for the sign-in', () => {
+  it('gives up when the person does not finish, instead of waiting forever', async () => {
+    const { listen } = await import('../src/body/oauth')
+    const { server, waitForCode } = await listen('/callback/x', 'state', 50)
+    await expect(waitForCode).rejects.toThrow(/not finished within 10 minutes/)
+    server.close()
+  })
 })

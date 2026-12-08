@@ -10,16 +10,19 @@ The person wants to sign this computer in to SubCortex. They do it once per comp
 
 ## What To Do
 
-Run this exact command, with a **600000 ms timeout**: it waits while the person signs in and
-approves in the browser, which can take longer than the default two minutes, and a command that is
-cut off leaves the browser's redirect with nowhere to land.
+Run this exact command **in the background**, so you can reply while it waits for the person:
 
 ```bash
 "${CLAUDE_PLUGIN_ROOT}/dist/body/cli.js" connect
 ```
 
-It opens the browser at the SubCortex sign-in. The person signs in, chooses the brain Claude Code
-carries, and approves. If the browser does not open, give them the URL the command printed.
+It opens the person's browser at the SubCortex sign-in and prints the sign-in link, then waits up
+to ten minutes while they sign in, choose the brain Claude Code carries, and approve.
+
+**As soon as the link is printed, put it in your reply as a clickable link.** The person reads your
+reply, not the command's output. If the command said it opened the browser, say so and give the link
+in case no window appeared; if it said it could not open a browser, the link is how they sign in.
+Then wait for the command to finish before saying anything about the result.
 
 ## What To Say Afterwards
 
