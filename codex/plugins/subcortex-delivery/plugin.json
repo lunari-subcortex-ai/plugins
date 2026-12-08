@@ -1,0 +1,13 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "subcortex-delivery",
+  "version": "0.1.6",
+  "description": "Send and receive SubCortex messages in a local Codex conversation.",
+  "extensions": {
+    "com.openai": {
+      "requires_local_executor": true,
+      "onboardingSkill": "./skills/messaging/SKILL.md",
+      "interface": { "displayName": "SubCortex Messaging" }
+    }
+  }
+}
