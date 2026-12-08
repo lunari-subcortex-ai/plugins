@@ -66,6 +66,18 @@ describe('what an install receives', () => {
     for (const agent of agents) expect(existsSync(join(ROOT, agent)), `${agent} is not in the repository`).toBe(true)
   })
 
+  it('calls no dynamic require, which throws in the ES module the plugin ships as', () => {
+    // The bundler turns a `require()` in the source into `__require()`, a shim that throws
+    // "Dynamic require is not supported" at runtime, because the plugin runs as an ES module. Tests
+    // that run the source never see it: their runtime supplies `require`. One sat in the inbox's
+    // drain, its throw swallowed by a catch, and left an empty file behind on every drain (49 on one
+    // machine, 2026-12-08). So the check is made on what ships.
+    const calls = filesUnder(join(ROOT, 'dist'))
+      .filter(file => file.endsWith('.js'))
+      .flatMap(file => (readFileSync(file, 'utf-8').match(/__require\(/g) ?? []).map(() => relative(ROOT, file)))
+    expect(calls).toEqual([])
+  })
+
   it('ships the build of this source, not an older one', () => {
     // dist/ is a second copy of src/, committed beside it. A change to src/ committed without a rebuild
     // would ship the old behavior to every install while every other test here passed against src/.

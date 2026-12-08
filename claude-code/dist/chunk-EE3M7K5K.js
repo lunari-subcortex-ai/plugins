@@ -8,12 +8,12 @@ import {
 } from "./chunk-QPPPMGU4.js";
 import {
   liveSessionSockets
-} from "./chunk-33CQWYBT.js";
+} from "./chunk-6VMTM3IY.js";
 import {
   choiceFor,
   owningClaudePid,
   read
-} from "./chunk-MWRYHDWG.js";
+} from "./chunk-ZJQEHJBA.js";
 
 // src/lib/client.ts
 import { mkdirSync, readFileSync, writeFileSync } from "fs";
@@ -74,4 +74,4 @@ export {
   getConfig,
   createClient
 };
-//# sourceMappingURL=chunk-KRFXVXJW.js.map
+//# sourceMappingURL=chunk-EE3M7K5K.js.map

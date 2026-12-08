@@ -5,15 +5,15 @@ import {
 import {
   createClient,
   getConfig
-} from "../chunk-KRFXVXJW.js";
+} from "../chunk-EE3M7K5K.js";
 import {
   allowAction,
   blockAction,
   readInput
 } from "../chunk-PIVIVVZ3.js";
 import "../chunk-QPPPMGU4.js";
-import "../chunk-33CQWYBT.js";
-import "../chunk-MWRYHDWG.js";
+import "../chunk-6VMTM3IY.js";
+import "../chunk-ZJQEHJBA.js";
 
 // src/hooks/pre-tool-use.ts
 async function main() {

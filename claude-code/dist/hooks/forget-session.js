@@ -4,11 +4,11 @@ import {
 } from "../chunk-PIVIVVZ3.js";
 import {
   liveSessionSockets
-} from "../chunk-33CQWYBT.js";
+} from "../chunk-6VMTM3IY.js";
 import {
   forget,
   owningClaudePid
-} from "../chunk-MWRYHDWG.js";
+} from "../chunk-ZJQEHJBA.js";
 
 // src/hooks/forget-session.ts
 function hasSocket(pid) {

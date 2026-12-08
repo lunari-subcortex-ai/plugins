@@ -8,19 +8,18 @@ import {
 } from "./chunk-QPPPMGU4.js";
 import {
   wakeSessions
-} from "./chunk-33CQWYBT.js";
+} from "./chunk-6VMTM3IY.js";
 import {
-  __require,
   liveBindings
-} from "./chunk-MWRYHDWG.js";
+} from "./chunk-ZJQEHJBA.js";
 
 // src/body/listen.ts
-import { existsSync as existsSync2, mkdirSync as mkdirSync2, readFileSync as readFileSync2, writeFileSync as writeFileSync2, unlinkSync } from "fs";
+import { existsSync as existsSync2, mkdirSync as mkdirSync2, readFileSync as readFileSync2, writeFileSync as writeFileSync2, unlinkSync as unlinkSync2 } from "fs";
 import { homedir as homedir2 } from "os";
 import { join as join2 } from "path";
 
 // src/body/inbox.ts
-import { appendFileSync, mkdirSync, readFileSync, writeFileSync, existsSync, renameSync } from "fs";
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync, existsSync, renameSync, unlinkSync } from "fs";
 import { homedir } from "os";
 import { dirname, join } from "path";
 var DIR = join(homedir(), ".claude");
@@ -51,8 +50,7 @@ function drain(forBrainAgentId, tabPid) {
   } catch {
   }
   try {
-    const { unlinkSync: unlinkSync2 } = __require("fs");
-    unlinkSync2(taken);
+    unlinkSync(taken);
   } catch {
   }
   const mine = [];
@@ -118,7 +116,7 @@ function log(line) {
 }
 function removePidFile() {
   try {
-    unlinkSync(PID_FILE);
+    unlinkSync2(PID_FILE);
   } catch {
   }
 }
@@ -183,7 +181,7 @@ async function main() {
   writeFileSync2(PID_FILE, String(process.pid), { mode: 384 });
   const cleanup = () => {
     try {
-      if (running() === process.pid) unlinkSync(PID_FILE);
+      if (running() === process.pid) unlinkSync2(PID_FILE);
     } catch {
     }
   };
@@ -253,4 +251,4 @@ export {
   receive,
   main
 };
-//# sourceMappingURL=chunk-26E5FKLF.js.map
+//# sourceMappingURL=chunk-M36I2PV7.js.map

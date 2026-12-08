@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, afterAll, vi } from 'vitest'
-import { mkdtempSync, rmSync, existsSync, readFileSync } from 'node:fs'
+import { mkdtempSync, rmSync, existsSync, readFileSync, readdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -128,6 +128,17 @@ describe('draining the inbox', () => {
     const lines = readFileSync(inboxPath(), 'utf-8').trim().split('\n').map(l => JSON.parse(l))
     expect(lines).toHaveLength(1)
     expect(lines[0].forBrainAgentId).toBe(BRIAN)
+  })
+
+  it('leaves no file behind after a drain', async () => {
+    const { append, drain, inboxPath } = await inbox()
+    append(message(1, JILL, 'one'))
+    drain(JILL)
+    drain(JILL)
+    // Each drain renames the inbox aside and must remove it; a leftover `<inbox>.<pid>.taken` per
+    // drain is what piled up on a real machine when the removal silently failed (2026-12-08).
+    const dir = inboxPath().slice(0, inboxPath().lastIndexOf('/'))
+    expect(readdirSync(dir).filter(name => name.includes('.taken'))).toEqual([])
   })
 
   it('answers nothing when the file does not exist', async () => {

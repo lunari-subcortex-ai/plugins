@@ -1,4 +1,4 @@
-import { appendFileSync, mkdirSync, readFileSync, writeFileSync, existsSync, renameSync } from 'node:fs'
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync, existsSync, renameSync, unlinkSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 
@@ -104,7 +104,9 @@ export function drain(forBrainAgentId: string, tabPid?: number): InboxMessage[] 
     writeFileSync(taken, '')
   } catch { /* the unlink below is what matters */ }
   try {
-    const { unlinkSync } = require('node:fs') as typeof import('node:fs')
+    // Imported, not required: the plugin ships as an ES module, where `require` does not exist. A
+    // `require` here threw, the catch swallowed it, and every drain left an empty file behind:
+    // 49 of them on one machine by 2026-12-08.
     unlinkSync(taken)
   } catch { /* a leftover taken file is harmless */ }
 

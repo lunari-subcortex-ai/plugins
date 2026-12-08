@@ -5,20 +5,20 @@ import {
 } from "../chunk-PIVIVVZ3.js";
 import {
   ensureListener
-} from "../chunk-YNFHXHBC.js";
-import "../chunk-26E5FKLF.js";
+} from "../chunk-SBHFQ6LZ.js";
+import "../chunk-M36I2PV7.js";
 import {
   readCredentials
 } from "../chunk-QPPPMGU4.js";
 import {
   liveSessionSockets
-} from "../chunk-33CQWYBT.js";
+} from "../chunk-6VMTM3IY.js";
 import {
   bindingAtStart,
   choiceFor,
   owningClaudePid,
   register
-} from "../chunk-MWRYHDWG.js";
+} from "../chunk-ZJQEHJBA.js";
 
 // src/hooks/register-session.ts
 function hasSocket(pid) {
