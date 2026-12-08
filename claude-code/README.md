@@ -18,19 +18,21 @@ You sign in once per computer in your browser. Each session then carries the bra
 
 ## Install
 
-In Claude Code, run:
+In a terminal, run:
 
 ```
-/plugin marketplace add lunari-subcortex-ai/plugins
-/plugin install subcortex@subcortex
+claude plugin marketplace add lunari-subcortex-ai/plugins
+claude plugin install subcortex@subcortex --scope user
 ```
 
-Choose **user** scope when asked, so SubCortex is available in every project. If Claude Code says
-to, run `/reload-plugins`.
+The install is shared by every way you use Claude Code: the terminal app, VS Code and the desktop
+app. Then start a new Claude Code session so it loads the plugin. In the Claude Code terminal app the
+same steps are `/plugin marketplace add lunari-subcortex-ai/plugins` and
+`/plugin install subcortex@subcortex`; some apps answer that `/plugin` isn't available, and the
+terminal commands work everywhere.
 
-To receive new versions automatically, open `/plugin`, go to **Marketplaces**, select **subcortex**,
-and turn on auto-update. Otherwise update with `/plugin` › **Installed** › **subcortex** ›
-**Update now**.
+To update, run `claude plugin marketplace update subcortex` and then
+`claude plugin update subcortex@subcortex`, and start a new session.
 
 ## Connect
 
@@ -97,7 +99,7 @@ Code carries on: a hook never stops a session because the service is down.
 
 `/subcortex:subcortex-disconnect` removes the sign-in from this computer. To end the authorization
 itself, revoke it from your SubCortex account. To remove the plugin entirely, run
-`/plugin uninstall subcortex@subcortex`.
+`claude plugin uninstall subcortex@subcortex` in a terminal.
 
 ## For Teams
 

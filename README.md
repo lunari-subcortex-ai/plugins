@@ -7,12 +7,15 @@ directly.
 
 ## Claude Code
 
+In a terminal:
+
 ```
-/plugin marketplace add lunari-subcortex-ai/plugins
-/plugin install subcortex@subcortex
+claude plugin marketplace add lunari-subcortex-ai/plugins
+claude plugin install subcortex@subcortex --scope user
 ```
 
-Then run `/subcortex:subcortex-connect` and sign in. Full instructions:
+Then start a new Claude Code session (terminal, VS Code or desktop app) and run
+`/subcortex:subcortex-connect` to sign in. Full instructions:
 [claude-code/README.md](claude-code/README.md).
 
 ## Codex
