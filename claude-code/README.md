@@ -125,6 +125,9 @@ Each person still runs `/subcortex:subcortex-connect` once, so the brains they c
 - **"No brains to offer" in the browser.** Your account has no brain yet, or you are a member of the
   organization rather than an owner or admin. Create a brain under a project's **Agents** tab, then
   connect again.
+- **"Command not installed", or `/subcortex:subcortex-connect` is missing.** The session was open
+  before you installed the plugin, and a session loads plugins only when it starts. Start a new
+  Claude Code session and run it there.
 - **Nothing happens in a session.** Run `/subcortex:subcortex-status`. A session has SubCortex only
   while it carries a brain; run `/subcortex:subcortex-use <brain>` in it.
 - **`node: command not found`.** Install Node.js 18 or later, then start a new session.
